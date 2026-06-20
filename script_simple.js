@@ -81,7 +81,9 @@ const DOM_ID = {
 	CATEGORY_DISPLAY: 'result-category',
 	WEAPON_DISPLAY: 'result-weapon',
 	RADIO_CONTAINER: 'radio-container',
-	ROLL_BUTTON: 'roll-button'
+	ROLL_BUTTON: 'roll-button',
+	COPY_BUTTON: 'copy-result-button',
+	COPY_STATUS: 'copy-status'
 };
 
 /**
@@ -93,6 +95,7 @@ const DOM_ID = {
  */
 const MODE_ALL_FLAT = 'ALL_FLAT';
 const MODE_ALL_CATEGORY = 'ALL_CATEGORY';
+let copyStatusTimer = null;
 
 
 // ==========================================
@@ -145,6 +148,131 @@ function displayResult(category, weapon) {
 
 		// まずはPNGを読み込む
 		imageEl.src = 'images/' + filename + '.png';
+	}
+
+	updateCopyButtonState(true);
+	setCopyStatus('');
+}
+
+/**
+ * コピー用ボタンの有効/無効を切り替える。
+ * @param {boolean} enabled - 有効にするかどうか
+ */
+function updateCopyButtonState(enabled) {
+	const copyBtn = document.getElementById(DOM_ID.COPY_BUTTON);
+	if (copyBtn) {
+		copyBtn.disabled = !enabled;
+	}
+}
+
+/**
+ * コピー処理の結果メッセージを表示する。
+ * @param {string} message - 表示する文言
+ */
+function setCopyStatus(message) {
+	const statusEl = document.getElementById(DOM_ID.COPY_STATUS);
+	if (!statusEl) return;
+
+	statusEl.textContent = message;
+	if (copyStatusTimer) {
+		clearTimeout(copyStatusTimer);
+	}
+	if (message) {
+		copyStatusTimer = setTimeout(() => {
+			statusEl.textContent = '';
+		}, 2500);
+	}
+}
+
+/**
+ * クリップボードへ渡す結果テキストを作る。
+ * @returns {string|null} コピーするテキスト
+ */
+function getResultText() {
+	const category = document.getElementById(DOM_ID.CATEGORY_DISPLAY)?.textContent.trim();
+	const weapon = document.getElementById(DOM_ID.WEAPON_DISPLAY)?.textContent.trim();
+
+	if (!weapon || weapon === '???') {
+		return null;
+	}
+	return `スプラトゥーン3 ブキ選出メーカー\n${category}\n${weapon}`;
+}
+
+/**
+ * 表示中のブキ画像をPNGのBlobに変換する。
+ * @param {HTMLImageElement|null} imageEl - 結果画像
+ * @returns {Promise<Blob|null>} 画像がない場合はnull
+ */
+function getWeaponImageBlob(imageEl) {
+	return new Promise((resolve, reject) => {
+		if (!imageEl || imageEl.style.display === 'none' || !imageEl.currentSrc) {
+			resolve(null);
+			return;
+		}
+		if (!imageEl.complete || imageEl.naturalWidth === 0) {
+			reject(new Error('画像がまだ読み込まれていません'));
+			return;
+		}
+
+		const canvas = document.createElement('canvas');
+		canvas.width = imageEl.naturalWidth;
+		canvas.height = imageEl.naturalHeight;
+		const context = canvas.getContext('2d');
+		if (!context) {
+			reject(new Error('画像をコピー用に変換できませんでした'));
+			return;
+		}
+		context.drawImage(imageEl, 0, 0);
+		canvas.toBlob(blob => {
+			if (blob) {
+				resolve(blob);
+			} else {
+				reject(new Error('画像をコピー用に変換できませんでした'));
+			}
+		}, 'image/png');
+	});
+}
+
+/**
+ * 選出結果のテキストと画像をクリップボードへコピーする。
+ */
+async function copyResultToClipboard() {
+	const text = getResultText();
+	if (!text) {
+		setCopyStatus('先にブキを選出してください');
+		return;
+	}
+
+	try {
+		const imageEl = document.getElementById('weapon-image');
+		const canCopyImage = imageEl && imageEl.style.display !== 'none' && imageEl.currentSrc && imageEl.complete && imageEl.naturalWidth > 0;
+		if (navigator.clipboard?.write && window.ClipboardItem && canCopyImage) {
+			await navigator.clipboard.write([
+				new ClipboardItem({
+					'text/plain': new Blob([text], { type: 'text/plain' }),
+					'image/png': getWeaponImageBlob(imageEl)
+				})
+			]);
+			setCopyStatus('画像とテキストをコピーしました');
+			return;
+		}
+
+		if (navigator.clipboard?.writeText) {
+			await navigator.clipboard.writeText(text);
+			setCopyStatus('テキストをコピーしました');
+			return;
+		}
+
+		setCopyStatus('このブラウザではコピーできません');
+	} catch (error) {
+		console.error(error);
+		try {
+			await navigator.clipboard.writeText(text);
+			setCopyStatus('テキストをコピーしました');
+		} catch (fallbackError) {
+			console.error(fallbackError);
+			setCopyStatus('コピーできませんでした');
+		}
 	}
 }
 
@@ -269,6 +397,11 @@ function init() {
 	const rollBtn = document.getElementById(DOM_ID.ROLL_BUTTON);
 	if (rollBtn) {
 		rollBtn.addEventListener('click', onRollButtonClick);
+	}
+
+	const copyBtn = document.getElementById(DOM_ID.COPY_BUTTON);
+	if (copyBtn) {
+		copyBtn.addEventListener('click', copyResultToClipboard);
 	}
 }
 
