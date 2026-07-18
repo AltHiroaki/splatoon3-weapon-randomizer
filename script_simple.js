@@ -96,6 +96,7 @@ const DOM_ID = {
 const MODE_ALL_FLAT = 'ALL_FLAT';
 const MODE_ALL_CATEGORY = 'ALL_CATEGORY';
 let copyStatusTimer = null;
+let isRolling = false;
 
 
 // ==========================================
@@ -110,6 +111,50 @@ let copyStatusTimer = null;
 function getRandomItem(array) {
 	const index = Math.floor(Math.random() * array.length);
 	return array[index];
+}
+
+/**
+ * 結果表示エリアでルーレット演出を行い、終了後に本抽選を実行する。
+ * 演出中はボタンを無効化し、結果エリアが見えるようスクロールする。
+ * @param {string[]} pool - 演出中に表示するブキ名の候補
+ * @param {Function} onFinish - 演出終了後に呼ぶ本抽選処理
+ */
+function runRollAnimation(pool, onFinish) {
+	const weaponEl = document.getElementById(DOM_ID.WEAPON_DISPLAY);
+	const resultArea = document.getElementById('result-area');
+	const rollBtn = document.getElementById(DOM_ID.ROLL_BUTTON);
+
+	if (!weaponEl || pool.length === 0) {
+		onFinish();
+		return;
+	}
+
+	isRolling = true;
+	if (rollBtn) rollBtn.disabled = true;
+	updateCopyButtonState(false);
+	weaponEl.classList.add('rolling');
+	if (resultArea) {
+		resultArea.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+	}
+
+	const timer = setInterval(() => {
+		weaponEl.textContent = getRandomItem(pool);
+	}, 60);
+
+	setTimeout(() => {
+		clearInterval(timer);
+		weaponEl.classList.remove('rolling');
+		isRolling = false;
+		if (rollBtn) rollBtn.disabled = false;
+		onFinish();
+
+		// 結果確定時のポップ演出
+		if (resultArea) {
+			resultArea.classList.remove('pop');
+			void resultArea.offsetWidth;
+			resultArea.classList.add('pop');
+		}
+	}, 700);
 }
 
 /**
@@ -370,6 +415,8 @@ function initRadioUI() {
  * 「ブキを選出する！」ボタンクリック時のハンドラ。
  */
 function onRollButtonClick() {
+	if (isRolling) return;
+
 	const checkedRadio = document.querySelector('input[name="weapon-category"]:checked');
 	if (!checkedRadio) {
 		alert('カテゴリが選択されていません');
@@ -377,16 +424,24 @@ function onRollButtonClick() {
 	}
 	const selectedValue = checkedRadio.value;
 
+	// ルーレット演出用の候補と、演出後に実行する本抽選を決める
+	let animationPool;
+	let pick;
 	if (selectedValue === MODE_ALL_FLAT) {
 		// 全ブキ数比例モード
-		pickWeaponFromAllFlat();
+		animationPool = Object.values(WEAPON_DATA).flat();
+		pick = pickWeaponFromAllFlat;
 	} else if (selectedValue === MODE_ALL_CATEGORY) {
 		// カテゴリ平等モード
-		pickWeaponFromAllCategory();
+		animationPool = Object.values(WEAPON_DATA).flat();
+		pick = pickWeaponFromAllCategory;
 	} else {
 		// 通常のカテゴリ選択
-		pickWeaponByCategory(selectedValue);
+		animationPool = WEAPON_DATA[selectedValue] || [];
+		pick = () => pickWeaponByCategory(selectedValue);
 	}
+
+	runRollAnimation(animationPool, pick);
 }
 
 /**

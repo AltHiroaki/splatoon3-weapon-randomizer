@@ -305,6 +305,9 @@ const DOM_ID = {
 const selectedWeapons = new Set();
 let copyStatusTimer = null;
 
+/** 選出アニメーション中かどうか */
+let isRolling = false;
+
 
 /* ==========================================================================
    2. ヘルパー関数 (Utility Functions)
@@ -342,6 +345,50 @@ function getRandomItem(array) {
 /* ==========================================================================
    3. UI更新・イベントハンドラ (UI Updates & Event Handlers)
    ========================================================================== */
+
+/**
+ * 結果表示エリアでルーレット演出を行い、終了後に本抽選を実行します。
+ * 演出中はボタンを無効化し、結果エリアが見えるようスクロールします。
+ * @param {string[]} pool - 演出中に表示するブキ名の候補
+ * @param {Function} onFinish - 演出終了後に呼ぶ本抽選処理
+ */
+function runRollAnimation(pool, onFinish) {
+	const weaponEl = document.getElementById(DOM_ID.WEAPON_DISPLAY);
+	const resultArea = document.getElementById('result-area');
+	const rollBtn = document.getElementById(DOM_ID.ROLL_BUTTON);
+
+	if (!weaponEl || pool.length === 0) {
+		onFinish();
+		return;
+	}
+
+	isRolling = true;
+	if (rollBtn) rollBtn.disabled = true;
+	updateCopyButtonState(false);
+	weaponEl.classList.add('rolling');
+	if (resultArea) {
+		resultArea.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+	}
+
+	const timer = setInterval(() => {
+		weaponEl.textContent = getRandomItem(pool);
+	}, 60);
+
+	setTimeout(() => {
+		clearInterval(timer);
+		weaponEl.classList.remove('rolling');
+		isRolling = false;
+		if (rollBtn) rollBtn.disabled = false;
+		onFinish();
+
+		// 結果確定時のポップ演出
+		if (resultArea) {
+			resultArea.classList.remove('pop');
+			void resultArea.offsetWidth;
+			resultArea.classList.add('pop');
+		}
+	}, 700);
+}
 
 /**
  * 選出結果を画面に表示します。
@@ -510,6 +557,24 @@ async function copyResultToClipboard() {
  * アコーディオン内の全てのブキボタンとカテゴリヘッダーの選択状態（見た目）を
  * 現在の `selectedWeapons` の状態に合わせて更新します。
  */
+/**
+ * 選出ボタンの表記を現在の選択数に合わせて更新します。
+ * 何も選択されていないときはボタンを無効化します。
+ */
+function updateRollButtonState() {
+	const rollBtn = document.getElementById(DOM_ID.ROLL_BUTTON);
+	if (!rollBtn) return;
+
+	const count = selectedWeapons.size;
+	if (count > 0) {
+		rollBtn.textContent = `選択した${count}種から選出！`;
+		rollBtn.disabled = isRolling;
+	} else {
+		rollBtn.textContent = 'ブキを選択してください';
+		rollBtn.disabled = true;
+	}
+}
+
 function updateAllButtonVisuals() {
 	// 1. 個別のブキボタンの更新
 	document.querySelectorAll('.weapon-toggle').forEach(btn => {
@@ -538,6 +603,9 @@ function updateAllButtonVisuals() {
 			}
 		}
 	});
+
+	// 3. 選出ボタンの表記更新
+	updateRollButtonState();
 }
 
 
@@ -674,6 +742,8 @@ function resetSubFilter() {
  * 選択されたブキの中からランダムに1つ選び、結果を表示します。
  */
 function onRollButtonClick() {
+	if (isRolling) return;
+
 	if (selectedWeapons.size === 0) {
 		alert('ブキがひとつも選択されていません！\nサブ/スペシャルを選ぶか、リストからブキを選択してください。');
 		return;
@@ -681,18 +751,22 @@ function onRollButtonClick() {
 
 	// Setを配列に変換してランダム選出
 	const targetWeapons = Array.from(selectedWeapons);
-	const selectedWeapon = getRandomItem(targetWeapons);
 
-	// 選ばれたブキのカテゴリを特定（表示用）
-	let foundCategory = "カスタム選択";
-	for (const [cat, list] of Object.entries(WEAPON_DATA)) {
-		if (list.includes(selectedWeapon)) {
-			foundCategory = cat;
-			break;
+	runRollAnimation(targetWeapons, () => {
+		const selectedWeapon = getRandomItem(targetWeapons);
+
+		// 選ばれたブキのカテゴリを特定（表示用）
+		let foundCategory = "カスタム選択";
+		for (const [cat, list] of Object.entries(WEAPON_DATA)) {
+			if (list.includes(selectedWeapon)) {
+				foundCategory = cat;
+				break;
+			}
 		}
-	}
 
-	displayResult(foundCategory, selectedWeapon);
+		displayResult(foundCategory, selectedWeapon);
+		updateRollButtonState();
+	});
 }
 
 
@@ -809,6 +883,7 @@ function initAccordionUI() {
 function init() {
 	initFilterUI();
 	initAccordionUI();
+	updateRollButtonState();
 
 	const rollBtn = document.getElementById(DOM_ID.ROLL_BUTTON);
 	if (rollBtn) {

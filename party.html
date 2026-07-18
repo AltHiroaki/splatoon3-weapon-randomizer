@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>みんなで選出 | ブキランダムメーカー</title>
+	<link rel="stylesheet" href="style.css">
+	<meta property="og:title" content="スプラトゥーン3 ブキ選出メーカー" />
+	<meta property="og:description" content="最大16人分のブキを一括ランダム選出！プラベやフェスのブキ決めに。" />
+	<meta property="og:type" content="website" />
+	<meta property="og:url" content="https://althiroaki.github.io/splatoon3-weapon-randomizer/party.html" />
+	<meta property="og:image" content="https://althiroaki.github.io/splatoon3-weapon-randomizer/images/ogp.png" />
+	<meta name="twitter:card" content="summary_large_image" />
+</head>
+
+<body>
+
+	<h1>スプラトゥーン3<br>ブキ選出メーカー</h1>
+
+	<div class="nav-tabs">
+		<a href="simple.html" class="nav-link">かんたん選出</a>
+		<a href="custom.html" class="nav-link">カスタム選出</a>
+		<a href="party.html" class="nav-link active">みんなで選出</a>
+	</div>
+
+	<p class="page-description">プラベやフェスのブキ決めに！全員分のブキをまとめてランダム選出できます。<br>名前は自由に書き換えOK。結果はまとめてコピーしてそのままチャットに貼れます。</p>
+
+	<div class="party-options panel">
+		<div class="party-option">
+			<span class="party-option-label">人数</span>
+			<div class="stepper">
+				<button id="player-minus" class="stepper-btn" aria-label="人数を減らす">−</button>
+				<span id="player-count" class="stepper-value">8人</span>
+				<button id="player-plus" class="stepper-btn" aria-label="人数を増やす">＋</button>
+			</div>
+		</div>
+		<label class="party-option checkbox-option">
+			<input type="checkbox" id="no-duplicate" checked>
+			<span>同じブキを重複させない</span>
+		</label>
+	</div>
+
+	<button id="roll-all-button">全員分のブキを選出！</button>
+
+	<div class="party-actions">
+		<button id="copy-all-button" class="copy-result-button" disabled>結果をまとめてコピー</button>
+		<div id="party-copy-status" class="copy-status" aria-live="polite"></div>
+	</div>
+
+	<div id="party-grid"></div>
+
+	<div id="party-filter" class="party-filter panel">
+		<h3>ブキ種のしぼりこみ</h3>
+		<p class="filter-note">プレイヤーごとに、出したいブキ種だけONにできます。ぜんぶOFFにした人は全ブキが対象になります。</p>
+		<div class="filter-row filter-row-bulk">
+			<div class="filter-row-name">全員一括</div>
+			<div class="filter-chips" id="bulk-filter-chips"></div>
+		</div>
+		<div id="player-filter-list"></div>
+	</div>
+
+	<footer>
+		<p>
+			当サイトはスプラトゥーン3のファンによる非公式Webサイトです。<br>
+			当サイトで使用している画像の著作権は、任天堂株式会社に帰属します。<br>
+			&copy; Splatoon 3 Weapon Randomizer
+		</p>
+	</footer>
+
+	<script src="script_party.js"></script>
+</body>
+
+</html>
